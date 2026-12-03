@@ -165,3 +165,38 @@ def test_pixels_and_masks_match_plain_image_loading(store, tmp_path):
     options = dict(rotation=90, mirror=True, crop=[0, 0, 0.5, 1], max_edge=6)
     assert torch.equal(media.load_image(str(path), **options), media.load_image(store.source(name), **options))
     assert torch.equal(media.load_mask(str(path), **options), media.load_mask(store.source(name), **options))
+
+
+def test_scaled_encrypt_controls_outputs_and_memory_only_scaling(store):
+    torch = pytest.importorskip("torch")
+    from image_refpack import nodes, scaling
+    cls = encrypted_nodes.LSImageReferenceManagerUploadScaledEncrypt
+    assert encrypted_nodes.NODE_CLASS_MAPPINGS[cls.__name__] is cls
+    assert cls.INPUT_TYPES() == nodes.LSImageReferenceManagerUploadScaled.INPUT_TYPES()
+    assert cls.RETURN_NAMES == ("references", "masks", "references_vlm")
+    name = store.put(png())
+    references = json.dumps([{"file": name, "rotation": 90, "mirror": True}])
+    settings = dict(megapixels=0.0001, megapixels_vlm=0.0004, multiple_of=1,
+                    resize_mode="crop", upscale_method="area")
+    images, masks, vlm = cls().build(references, **settings)
+    source = media.load_image(store.source(name), rotation=90, mirror=True, max_edge=0)
+    expected, _, _ = scaling.scale_image(source, 0.0001, 1, "crop", "area")
+    expected_vlm, _, _ = scaling.scale_image(source, 0.0004, 1, "crop", "area")
+    assert torch.equal(images[0], expected)
+    assert torch.equal(vlm[0], expected_vlm)
+    assert masks[0].shape == images[0].shape[:3]
+    assert torch.allclose(masks[0], torch.full_like(masks[0], 128 / 255))
+    assert vlm[0].shape[1:3] != images[0].shape[1:3]
+    assert images[1:] == masks[1:] == vlm[1:] == (None,) * 9
+    assert cls().build() == ((None,) * 10,) * 3
+    signature = cls.IS_CHANGED(references, **settings)
+    for key, value in dict(megapixels=2, megapixels_vlm=2, multiple_of=32,
+                           resize_mode="pad", upscale_method="bilinear").items():
+        assert cls.IS_CHANGED(references, **{**settings, key: value}) != signature
+    assert all(path.suffix == ".enc" for path in store.root.iterdir())
+    with pytest.raises(ValueError, match="encrypted upload"):
+        cls().build(json.dumps([{"file": "plain.png"}]))
+    store.delete(name)
+    assert math.isnan(cls.IS_CHANGED(references, **settings))
+    with pytest.raises(ValueError, match="session restarted"):
+        cls().build(references, **settings)

@@ -169,18 +169,24 @@ downloads when saving a batch. Requires a ComfyUI version with Save Image
 
 ## Encrypt variants (session-only storage)
 
-Four additional nodes leave only AES-256-GCM ciphertext on the ComfyUI server:
+Five additional nodes leave only AES-256-GCM ciphertext on the ComfyUI server:
 
 | Node ID | Display name |
 | --- | --- |
 | `LSSaveImageEncrypt` | LS Save Image (Encrypt) |
 | `LSImageReferenceManagerUploadEncrypt` | LS Image reference manager (Upload, Encrypt) |
 | `LSImageReferenceManagerUploadDirectEncrypt` | LS Image reference manager (Upload, Direct, Encrypt) |
+| `LSImageReferenceManagerUploadScaledEncrypt` | LS Image reference manager (Upload, Scaled, Encrypt) |
 | `LSImageUploadFirstLastReferencePackEncrypt` | LS Image References Manager (Upload, First/Last, Encrypt) |
 
 Install `requirements.txt` with ComfyUI's Python interpreter, restart ComfyUI,
 and refresh the browser. The original nodes and existing workflows are unchanged.
 Encrypt Save requires the same recent ComfyUI as LS Save Image.
+
+The Scaled Encrypt variant preserves all scaling controls (`megapixels`,
+`multiple_of`, `resize_mode`, `upscale_method`, `megapixels_vlm`) and the three
+ten-slot outputs: `references`, `masks`, `references_vlm`. Scaling and mask
+processing happen in RAM through the same encrypted upload/preview routes.
 
 Uploads use a dedicated raw-body route, never the normal multipart upload handler.
 Encoding, decoding, thumbnails and mask editing stay in memory. Ciphertext is stored

@@ -4617,7 +4617,7 @@ app.registerExtension({
     async beforeRegisterNodeDef(nodeType, nodeData) {
         const supportedNames = [NODE_NAME, LOCAL_NODE_NAME];
         supportedNames.push(`${NODE_NAME}Encrypt`);
-        if (tenImages) supportedNames.push("LSImageReferenceManagerUploadDirectEncrypt");
+        if (tenImages) supportedNames.push("LSImageReferenceManagerUploadDirectEncrypt", "LSImageReferenceManagerUploadScaledEncrypt");
         if (tenImages) supportedNames.push("LSImageReferenceManagerDirect", "LSImageReferenceManagerUploadDirect", "LSImageReferenceManagerUploadScaled", "LSImageReferenceManagerLocalInputScaled");
         if (!supportedNames.includes(nodeData.name)) return;
 
