@@ -41,6 +41,10 @@ export function createMaskEditorTarget(node, file, image, onSave) {
 }
 
 export async function openReferenceMaskEditor(node, file, onSave) {
+    if (node._imageRefEncrypted || file.startsWith("lsenc/")) {
+        const { openEncryptedMaskEditor } = await import("./encrypted.js");
+        return openEncryptedMaskEditor(file, onSave);
+    }
     if (ComfyApp.maskeditor_is_opended?.()) {
         throw new Error("Close the current Mask Editor before editing another reference.");
     }

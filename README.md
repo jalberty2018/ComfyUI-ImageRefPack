@@ -167,6 +167,61 @@ server's output directory. Your browser may request permission for multiple
 downloads when saving a batch. Requires a ComfyUI version with Save Image
 (Advanced). Restart ComfyUI and refresh the browser after updating.
 
+## Encrypt variants (session-only storage)
+
+Four additional nodes leave only AES-256-GCM ciphertext on the ComfyUI server:
+
+| Node ID | Display name |
+| --- | --- |
+| `LSSaveImageEncrypt` | LS Save Image (Encrypt) |
+| `LSImageReferenceManagerUploadEncrypt` | LS Image reference manager (Upload, Encrypt) |
+| `LSImageReferenceManagerUploadDirectEncrypt` | LS Image reference manager (Upload, Direct, Encrypt) |
+| `LSImageUploadFirstLastReferencePackEncrypt` | LS Image References Manager (Upload, First/Last, Encrypt) |
+
+Install `requirements.txt` with ComfyUI's Python interpreter, restart ComfyUI,
+and refresh the browser. The original nodes and existing workflows are unchanged.
+Encrypt Save requires the same recent ComfyUI as LS Save Image.
+
+Uploads use a dedicated raw-body route, never the normal multipart upload handler.
+Encoding, decoding, thumbnails and mask editing stay in memory. Ciphertext is stored
+under `ComfyUI/temp/ls-encrypted/<session>/` (or the configured temp directory),
+with a new random key and nonce per file. Keys exist only in process RAM; neither
+keys nor image bytes are included in workflow JSON. Upload IDs are opaque and
+immutable, and uploads stay available until the ComfyUI session ends. These nodes
+retain the original image/mask socket layouts, crop, rotate, mirror and scaling
+behavior. Their mask editor provides paint, erase, brush size and clear controls
+and saves through the encrypted route rather than the native mask editor.
+
+Encrypt Save supports PNG (8/16-bit) and EXR (16/32-bit float), including workflow
+metadata unless ComfyUI disables metadata. PNG preserves input channels. EXR has
+the input color-space options and a clipped 8-bit PNG preview. AVIF, the advanced
+PNG channel selector and server subfolder naming are not exposed by this variant.
+The filename prefix is a sanitized browser filename, with a unique run suffix.
+It outputs the original IMAGE tensor for further processing.
+
+The `download` switch defaults to **on**. The browser receives normal image bytes
+into a Blob, displays a preview and retains a download link. After receipt, it
+acknowledges removal of the server ciphertext and key. This confirms browser
+receipt, not saving to the user's Downloads folder. With `download` off, the
+preview/link still receives the bytes but no automatic download is triggered.
+Unreceived outputs expire after one hour (cleanup runs every minute). Each queue
+execution regenerates the save artifacts even if upstream images are cached.
+Uploads/individual encoded files are limited to 256 MiB.
+
+After a crash or restart, **upload/generate again**: there is intentionally no key
+recovery. Graceful shutdown removes the session's encrypted files; a crash may
+leave unreadable `.enc` files behind. Browser preview/download links last only
+until the node is rerun, removed or the page is closed/refreshed. Browser download
+blocking can be handled using the displayed links. Previews and downloads use
+`Cache-Control: no-store`; downloaded files on the user's own computer are normal
+unencrypted images.
+
+This protects this extension's image files on the server SSD. It does not change
+other nodes: downstream ordinary Save/Preview nodes can still write plaintext.
+It assumes no swap/core dumps or proxy request-body spooling to disk. Protect the
+ComfyUI connection as usual; image IDs grant access during the live session and
+encryption at rest is not a substitute for access control or HTTPS.
+
 ## Development
 
 ```bash

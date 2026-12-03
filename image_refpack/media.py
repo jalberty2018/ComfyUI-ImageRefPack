@@ -64,6 +64,8 @@ def _slice_audio(audio: dict, trim) -> dict:
 
 
 def _guess_kind(path: str) -> str:
+    if hasattr(path, "read"):
+        return "image"
     mime, _ = mimetypes.guess_type(path)
     if mime and mime.startswith("video/"):
         return "video"
@@ -129,7 +131,7 @@ def load_image(path: str, crop=None, max_edge: int = 0, rotation: int = 0, mirro
     import torch
     from PIL import Image, ImageOps
 
-    with logs.timed("load_image", file=os.path.basename(path), crop=crop,
+    with logs.timed("load_image", file="encrypted" if hasattr(path, "read") else os.path.basename(path), crop=crop,
                     rotation=rotation or None, mirror=mirror or None,
                     cap=max_edge or None) as fields:
         img = Image.open(path)

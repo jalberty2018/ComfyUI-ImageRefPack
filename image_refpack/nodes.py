@@ -38,6 +38,17 @@ class ImageReferencePackBase:
     CATEGORY = "Image"
 
     @classmethod
+    def reference_source(cls, file):
+        import folder_paths
+        return str(refs.reference_path(folder_paths.get_input_directory(), file))
+
+    @classmethod
+    def validate_references(cls, reference_set, input_dir):
+        missing = reference_set.missing_files(input_dir)
+        if missing:
+            raise ValueError("reference file(s) not found in the ComfyUI input directory: " + ", ".join(missing))
+
+    @classmethod
     def IS_CHANGED(cls, references_json="", max_reference_edge=DEFAULT_MAX_REFERENCE_EDGE, **kwargs):
         import folder_paths
         reference_set = refs.ReferenceSet.from_json(references_json, max_images=cls.MAX_IMAGES)
@@ -47,11 +58,10 @@ class ImageReferencePackBase:
         import folder_paths
         input_dir = folder_paths.get_input_directory()
         reference_set = refs.ReferenceSet.from_json(references_json, max_images=self.MAX_IMAGES)
-        missing = reference_set.missing_files(input_dir)
-        if missing: raise ValueError("reference file(s) not found in the ComfyUI input directory: " + ", ".join(missing))
+        self.validate_references(reference_set, input_dir)
         outputs = [None] * self.MAX_IMAGES
         for index, reference in enumerate(reference_set.references):
-            outputs[index] = media.load_image(str(refs.reference_path(input_dir, reference.file)), crop=reference.crop, max_edge=max_reference_edge, rotation=reference.rotation, mirror=reference.mirror)
+            outputs[index] = media.load_image(self.reference_source(reference.file), crop=reference.crop, max_edge=max_reference_edge, rotation=reference.rotation, mirror=reference.mirror)
         return tuple(outputs)
 
 class LSOmnicharImagesReferencesManager(ImageReferencePackBase):
@@ -181,7 +191,7 @@ class LSImageReferenceManager(ImageReferencePackBase):
         masks = [None] * self.MAX_IMAGES
         for index, reference in enumerate(reference_set.references):
             masks[index] = media.load_mask(
-                str(refs.reference_path(folder_paths.get_input_directory(), reference.file)),
+                self.reference_source(reference.file),
                 crop=reference.crop, max_edge=max_reference_edge,
                 rotation=reference.rotation, mirror=reference.mirror,
             )

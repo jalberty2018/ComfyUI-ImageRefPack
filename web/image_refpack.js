@@ -97,6 +97,7 @@ import { openReferenceMaskEditor } from "./reference_mask_editor.js";
 export let editImageReference;
 
 export function referenceImageUrl(file) {
+    if (file.startsWith("lsenc/")) return api.apiURL(`/image_refpack/encrypted/view?${new URLSearchParams({ file })}`);
     const split = file.lastIndexOf("/");
     return api.apiURL(`/view?${new URLSearchParams({
         filename: file.slice(split + 1),
@@ -1145,7 +1146,11 @@ function cloneRefs(refs) {
 // API helpers
 // ---------------------------------------------------------------------------
 
-async function apiUpload(file, overwrite = true) {
+async function apiUpload(file, overwrite = true, encrypted = false) {
+    if (encrypted) {
+        const { uploadEncrypted } = await import("./encrypted.js");
+        return uploadEncrypted(file);
+    }
     const form = new FormData();
     form.append("image", file);
     form.append("type", "input");
@@ -1160,7 +1165,9 @@ async function apiUpload(file, overwrite = true) {
 // video taken at the in-point (`t=`) so the tile previews the span that will
 // actually be emitted, not frame 0 of the untrimmed file.
 function thumbUrl(file, ref) {
-    let url = `/image_refpack/thumb?file=${encodeURIComponent(file)}`;
+    let url = file.startsWith("lsenc/")
+        ? api.apiURL(`/image_refpack/encrypted/view?thumb=1&file=${encodeURIComponent(file)}`)
+        : `/image_refpack/thumb?file=${encodeURIComponent(file)}`;
     if (ref && Array.isArray(ref.crop)) url += `&crop=${ref.crop.join(",")}`;
     if (ref && Array.isArray(ref.trim)) url += `&t=${ref.trim[0]}`;
     const rotation = normalizeRotation(ref && ref.rotation);
@@ -2065,7 +2072,7 @@ function onCanvasDblClick(node, e) {
         const file = input.files?.[0];
         if (!file) return;
         try {
-            const name = await apiUpload(file, false);
+            const name = await apiUpload(file, false, node._imageRefEncrypted);
             replaceReference(node, original, name);
         } catch (error) {
             alert(`Upload failed: ${error.message}`);
@@ -3234,7 +3241,7 @@ async function addFiles(node, kind, files) {
     const uploadStarted = performance.now();
     for (const file of take) {
         try {
-            const name = await apiUpload(file);
+            const name = await apiUpload(file, true, node._imageRefEncrypted);
             mlog("uploaded", { kind, file: name, bytes: file.size });
             // soundtrack ON by default; the probe turns it back off for a silent clip
             invalidateMediaProbe(name);
@@ -4609,6 +4616,8 @@ app.registerExtension({
 
     async beforeRegisterNodeDef(nodeType, nodeData) {
         const supportedNames = [NODE_NAME, LOCAL_NODE_NAME];
+        supportedNames.push(`${NODE_NAME}Encrypt`);
+        if (tenImages) supportedNames.push("LSImageReferenceManagerUploadDirectEncrypt");
         if (tenImages) supportedNames.push("LSImageReferenceManagerDirect", "LSImageReferenceManagerUploadDirect", "LSImageReferenceManagerUploadScaled", "LSImageReferenceManagerLocalInputScaled");
         if (!supportedNames.includes(nodeData.name)) return;
 
@@ -4617,6 +4626,7 @@ app.registerExtension({
             origOnNodeCreated?.apply(this, arguments);
             injectStyles();
             const node = this;
+            node._imageRefEncrypted = nodeData.name.endsWith("Encrypt");
             node._imageRefLocalInput = nodeData.name === LOCAL_NODE_NAME || nodeData.name === "LSImageReferenceManagerDirect" || nodeData.name === "LSImageReferenceManagerLocalInputScaled";
             node._imageRefMaskSupport = tenImages;
 
