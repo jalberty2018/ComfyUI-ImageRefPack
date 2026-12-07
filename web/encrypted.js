@@ -114,9 +114,14 @@ app.registerExtension({
             created?.apply(this, arguments);
             this._encryptedUrls = [];
             this._encryptedPanel = document.createElement("div");
-            this._encryptedPanel.style.cssText = "overflow:auto;max-height:360px";
-            const widget = this.addDOMWidget("encrypted_previews", "custom", this._encryptedPanel, { serialize: false });
-            if (widget) widget.computeSize = () => [300, 300];
+            // Let ComfyUI allocate the remaining node height to this widget.
+            // Grid rows share that space and scroll when a batch needs more room.
+            this._encryptedPanel.style.cssText = "display:grid;grid-auto-rows:minmax(120px,1fr);gap:8px;overflow:auto;width:100%;height:100%;min-width:0;min-height:0;box-sizing:border-box";
+            this.addDOMWidget("encrypted_previews", "custom", this._encryptedPanel, {
+                serialize: false,
+                getMinHeight: () => 120,
+                getHeight: () => "100%",
+            });
             this.setSize?.([Math.max(this.size?.[0] || 0, 340), Math.max(this.size?.[1] || 0, 440)]);
         };
         const executed = nodeType.prototype.onExecuted;
@@ -129,6 +134,7 @@ app.registerExtension({
             this._encryptedPanel.replaceChildren();
             for (const entry of message.ls_encrypted_images || []) {
                 const row = document.createElement("div");
+                row.style.cssText = "display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden";
                 const button = document.createElement("button"); button.textContent = "Receive image";
                 const status = document.createElement("span");
                 row.append(button, status); this._encryptedPanel.append(row);
@@ -143,9 +149,10 @@ app.registerExtension({
                         localUrls = [downloadUrl, previewUrl];
                         this._encryptedUrls.push(...localUrls);
                         const img = document.createElement("img"); img.src = previewUrl;
-                        img.style.cssText = "display:block;max-width:100%;max-height:260px";
+                        img.style.cssText = "display:block;flex:1 1 0;width:100%;height:0;min-height:0;object-fit:contain";
                         const link = document.createElement("a"); link.href = downloadUrl;
                         link.download = entry.filename; link.textContent = `Download ${entry.filename}`;
+                        link.style.cssText = "flex:0 0 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis";
                         row.replaceChildren(img, link);
                         if (message.ls_download?.[0] === true) link.click();
                         // The browser now owns the bytes; its link remains available for retries.
