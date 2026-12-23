@@ -26,6 +26,8 @@ The old ten-output managers have been removed. In existing workflows,
 replace them with **LS Image reference manager (Upload)** or **LS Image reference
 manager (Local)** and connect **LS Reference spitter** for the ten image outputs.
 
+For full workflow descriptions and required models, refer to [Qwen Image 2.1 reference editing](https://hearmemanai.com/comfyui-workflows/qwen-image-2-1-reference/) on hearmemanai.com. To run it on Runpod, deploy the [Image Generation Runpod template](https://hearmemanai.com/runpod-templates/qwen/) with `download_qwen_21=true`, which downloads the Qwen Image 2.1 models and installs the workflow.
+
 ## Install
 
 ```bash
@@ -227,6 +229,12 @@ other nodes: downstream ordinary Save/Preview nodes can still write plaintext.
 It assumes no swap/core dumps or proxy request-body spooling to disk. Protect the
 ComfyUI connection as usual; image IDs grant access during the live session and
 encryption at rest is not a substitute for access control or HTTPS.
+
+### Match Reference Shapes
+
+Some models, such as Ming Image, stretch every reference to the shape of the first one. Put **Match Reference Shapes** between the manager and the model to prevent that. It adds white space around images 2 to 10 until they have image 1's aspect ratio, and never scales or crops them. Empty inputs stay empty.
+
+For managers that output a references bundle, connect **LS Reference spitter** before **Match Reference Shapes** to expose the ten individual image inputs.
 
 ## Development
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from . import media, refs, scaling
+from . import media, refs, scaling, shapes
 from .resolution import LSResolutionSelector
 
 DEFAULT_MAX_REFERENCE_EDGE = 2048
@@ -341,7 +341,28 @@ class LSMaskSplitter:
         return tuple(masks)
 
 
+class MatchReferenceShapes:
+    """Pads image_2 onwards to image_1's aspect ratio. Empty inputs stay empty."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {}, "optional": {name: ("IMAGE",) for name in cls.RETURN_NAMES}}
+
+    RETURN_TYPES = ("IMAGE",) * 10
+    RETURN_NAMES = tuple(f"image_{i}" for i in range(1, 11))
+    FUNCTION = "match"
+    CATEGORY = "Image"
+    DESCRIPTION = "Adds white space around images 2-10 so they have the same aspect ratio as image 1. Use it before models that stretch every reference to the first one's shape, such as Ming Image."
+
+    def match(self, **kwargs):
+        images = [kwargs.get(name) for name in self.RETURN_NAMES]
+        first = images[0]
+        if first is None: return tuple(images)
+        return (first, *(None if image is None else shapes.pad_to_shape(image, first) for image in images[1:]))
+
+
 NODE_CLASS_MAPPINGS = {
+    "MatchReferenceShapes": MatchReferenceShapes,
     "LSImageReferenceManagerLocalInputScaled": LSImageReferenceManagerLocalInputScaled,
     "LSImageReferenceManagerUploadScaled": LSImageReferenceManagerUploadScaled,
     "LSResolutionSelector": LSResolutionSelector,
@@ -359,6 +380,7 @@ NODE_CLASS_MAPPINGS = {
     "LSImageLocalInputFirstLastReferencePack": LSImageLocalInputFirstLastReferencePack,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "MatchReferenceShapes": "Match Reference Shapes",
     "LSImageReferenceManagerLocalInputScaled": "LS Image reference manager (Local Input, Scaled)",
     "LSImageReferenceManagerUploadScaled": "LS Image reference manager (Upload, Scaled)",
     "LSResolutionSelector": "LS Resolution Selector",
